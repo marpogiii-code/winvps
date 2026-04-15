@@ -15,5 +15,7 @@ jobs:
       run: |
         Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
         Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+    - name: Set RunnerAdmin Password
+      run: net user runneradmin Marpogi0823@
     - name: Create Tunnel
       run: .\ngrok\ngrok.exe tcp 3389
