@@ -5,17 +5,35 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
+
     - name: Download & Install Ngrok
+      shell: powershell
       run: |
         Invoke-WebRequest https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip -OutFile ngrok.zip
         Expand-Archive ngrok.zip
+
     - name: Authenticate Ngrok
+      shell: powershell
       run: .\ngrok\ngrok.exe authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
+
     - name: Enable Remote Desktop
+      shell: powershell
       run: |
         Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
         Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
     - name: Set RunnerAdmin Password
-      run: net user runneradmin Marpogi0823@
-    - name: Create Tunnel
-      run: .\ngrok\ngrok.exe tcp 3389
+      shell: powershell
+      run: net user runneradmin ${{ secrets.RDP_PASSWORD }}
+
+    - name: Start Ngrok Tunnel
+      shell: powershell
+      run: |
+        Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389"
+        Start-Sleep -Seconds 10
+        Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
+
+    - name: Keep Session Alive
+      shell: powershell
+      run: |
+        while ($true) { Start-Sleep -Seconds 300 }
