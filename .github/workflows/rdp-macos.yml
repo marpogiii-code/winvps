@@ -18,25 +18,22 @@ jobs:
       shell: bash
       run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
 
-    - name: Setup SSH with Password Authentication
+    - name: Setup SSH with Key Authentication
       shell: bash
       run: |
         # Enable SSH
         sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || echo "SSH already enabled"
         
-        # Enable password authentication in SSH config
-        sudo sed -i '' 's/#PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
-        sudo sed -i '' 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
+        # Create .ssh directory
+        mkdir -p ~/.ssh
         
-        # Set runner user password using dscl (macOS way)
-        sudo dscl . -passwd /Users/runner "${{ secrets.SSH_PASSWORD }}"
-        
-        # Reload SSH daemon
-        sudo launchctl unload /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || true
-        sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist
+        # Add your public key to authorized_keys
+        echo "${{ secrets.SSH_PUBLIC_KEY }}" >> ~/.ssh/authorized_keys
+        chmod 700 ~/.ssh
+        chmod 600 ~/.ssh/authorized_keys
         
         sleep 2
-        echo "SSH password authentication enabled"
+        echo "SSH key authentication enabled"
 
     - name: Start Ngrok Tunnel & Keep Session Alive
       shell: bash
@@ -57,18 +54,8 @@ jobs:
         echo "Address: $TUNNEL_HOST"
         echo "Port: $TUNNEL_PORT"
         echo "Username: runner"
-        echo "Password: ${{ secrets.SSH_PASSWORD }}"
-        echo "Command: ssh -p $TUNNEL_PORT runner@$TUNNEL_HOST"
+        echo "Private Key: Use your SSH private key"
+        echo "Command: ssh -p $TUNNEL_PORT -i ~/.ssh/macos_runner runner@$TUNNEL_HOST"
         echo "=========================================="
         
-        # Keep session alive for 6 hours
-        TIMEOUT=$((SECONDS + 21600))
-        while [ $SECONDS -lt $TIMEOUT ]; do
-          sleep 60
-          if ! kill -0 $NGROK_PID 2>/dev/null; then
-            echo "Ngrok process died, exiting"
-            break
-          fi
-        done
-        
-        kill $NGROK_PID 2>/dev/null || true
+        # Keep session
