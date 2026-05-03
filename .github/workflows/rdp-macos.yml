@@ -28,8 +28,8 @@ jobs:
         sudo sed -i '' 's/#PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
         sudo sed -i '' 's/PasswordAuthentication no/PasswordAuthentication yes/' /etc/ssh/sshd_config
         
-        # Set runner user password
-        echo "runner:${{ secrets.SSH_PASSWORD }}" | sudo chpasswd
+        # Set runner user password using dscl (macOS way)
+        sudo dscl . -passwd /Users/runner "${{ secrets.SSH_PASSWORD }}"
         
         # Reload SSH daemon
         sudo launchctl unload /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || true
@@ -51,4 +51,24 @@ jobs:
         TUNNEL_HOST=$(echo $TUNNEL_URL | sed 's/tcp:\/\///' | cut -d: -f1)
         TUNNEL_PORT=$(echo $TUNNEL_URL | sed 's/tcp:\/\///' | cut -d: -f2)
         
-        echo
+        echo "=========================================="
+        echo "SSH Connection Details:"
+        echo "=========================================="
+        echo "Address: $TUNNEL_HOST"
+        echo "Port: $TUNNEL_PORT"
+        echo "Username: runner"
+        echo "Password: ${{ secrets.SSH_PASSWORD }}"
+        echo "Command: ssh -p $TUNNEL_PORT runner@$TUNNEL_HOST"
+        echo "=========================================="
+        
+        # Keep session alive for 6 hours
+        TIMEOUT=$((SECONDS + 21600))
+        while [ $SECONDS -lt $TIMEOUT ]; do
+          sleep 60
+          if ! kill -0 $NGROK_PID 2>/dev/null; then
+            echo "Ngrok process died, exiting"
+            break
+          fi
+        done
+        
+        kill $NGROK_PID 2>/dev/null || true
