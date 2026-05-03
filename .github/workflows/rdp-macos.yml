@@ -18,18 +18,32 @@ jobs:
       shell: bash
       run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
 
-    - name: Enable Remote Desktop (VNC Server)
+    - name: Install TigerVNC
       shell: bash
       run: |
-        # Enable VNC/Remote Desktop
-        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -allowAccessFor -specifiedUsers
-        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -configure -users runner -permission -all -access -on
+        # Install TigerVNC using Homebrew
+        brew install tiger-vnc
+        
+    - name: Start VNC Server
+      shell: bash
+      run: |
+        # Create .vnc directory
+        mkdir -p ~/.vnc
+        
+        # Set VNC password (no password - empty)
+        echo "" | vncpasswd -f > ~/.vnc/passwd
+        chmod 600 ~/.vnc/passwd
+        
+        # Start VNC server on port 5900
+        vncserver :0 -geometry 1920x1080 -depth 24 &
         sleep 3
+        
+        echo "VNC Server started on port 5900"
 
     - name: Start Ngrok Tunnel & Keep Session Alive
       shell: bash
       run: |
-        # Start ngrok with VNC (5900 is macOS VNC default port)
+        # Start ngrok with VNC (5900 is VNC default port)
         ./ngrok/ngrok tcp 5900 > /tmp/ngrok.log 2>&1 &
         NGROK_PID=$!
         sleep 8
@@ -40,8 +54,8 @@ jobs:
         echo "VNC Connection Details:"
         echo "=========================================="
         echo "Address: $TUNNEL_URL"
-        echo "Username: runner"
-        echo "Password: (no password required)"
+        echo "Username: (not required for TigerVNC)"
+        echo "Password: (empty/no password)"
         echo "=========================================="
         
         # Keep session alive for 6 hours
@@ -55,3 +69,4 @@ jobs:
         done
         
         kill $NGROK_PID 2>/dev/null || true
+        vncserver -kill :0 2>/dev/null || true
