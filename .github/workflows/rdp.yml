@@ -10,7 +10,7 @@ jobs:
       shell: powershell
       run: |
         Invoke-WebRequest https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip -OutFile ngrok.zip
-        Expand-Archive ngrok.zip
+        Expand-Archive ngrok.zip -DestinationPath .
 
     - name: Authenticate Ngrok
       shell: powershell
@@ -24,16 +24,19 @@ jobs:
 
     - name: Set RunnerAdmin Password
       shell: powershell
-      run: net user runneradmin ${{ secrets.RDP_PASSWORD }}
+      run: net user runneradmin "${{ secrets.RDP_PASSWORD }}"
 
     - name: Start Ngrok Tunnel
       shell: powershell
       run: |
-        Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389"
+        Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389" -NoNewWindow
         Start-Sleep -Seconds 10
         Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
 
     - name: Keep Session Alive
       shell: powershell
       run: |
-        while ($true) { Start-Sleep -Seconds 300 }
+        $timeout = Get-Date
+        while ((Get-Date) -lt $timeout.AddHours(6)) { 
+          Start-Sleep -Seconds 300 
+        }
