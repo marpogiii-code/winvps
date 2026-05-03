@@ -10,7 +10,8 @@ jobs:
       shell: powershell
       run: |
         Invoke-WebRequest https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip -OutFile ngrok.zip
-        Expand-Archive ngrok.zip -DestinationPath .
+        Expand-Archive ngrok.zip -DestinationPath ngrok -Force
+        dir ngrok
 
     - name: Authenticate Ngrok
       shell: powershell
