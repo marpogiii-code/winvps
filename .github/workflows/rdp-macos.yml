@@ -18,58 +18,40 @@ jobs:
       shell: bash
       run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
 
-    - name: Install and Start VNC Server
+    - name: Enable Apple Remote Desktop
       shell: bash
       run: |
-        # Install TigerVNC
-        brew install tiger-vnc
-        
-        # Create .vnc directory
-        mkdir -p ~/.vnc
-        
-        # Start VNC server with no password required
-        # Create a simple vncserver config that doesn't require password
-        cat > ~/.vnc/xstartup << 'EOF'
-        #!/bin/sh
-        exec /opt/homebrew/bin/vncserver -kill $DISPLAY 2>/dev/null
-        /opt/homebrew/bin/vncserver :0 -geometry 1920x1080 -depth 24 -nopw
-        EOF
-        
-        chmod +x ~/.vnc/xstartup
-        
-        # Start VNC server without password
-        vncserver :0 -geometry 1920x1080 -depth 24 -nopw &
-        sleep 5
-        
-        echo "VNC Server started on port 5900"
+        # Enable remote desktop access
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -allowAccessFor -specifiedUsers
+        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -configure -users runner -permission -all -access -on
+    steps:
+
+    - name: Download & Install Ngrok
+      shell: bash
+      run: |
+        curl -s https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-darwin-amd64.zip -o ngrok.zip
+        unzip -q ngrok.zip -d ngrok
+        ls -la ngrok
+
+    - name: Authenticate Ngrok
+      shell: bash
+      run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
+
+    - name: Enable Built-in macOS Remote Desktop
+      shell: bash
+      run: |
+        # Enable Apple Remote Desktop
+        sudo defaults write /var/db/launchd.db/com.apple.launchd.peruser.$(id -u)/overrides.plist com.apple.screensharing -dict Enabled -bool true
+        sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null || echo "Remote Desktop already enabled"
+        sleep 3
 
     - name: Start Ngrok Tunnel & Keep Session Alive
       shell: bash
       run: |
-        # Start ngrok with VNC (5900 is VNC default port)
+        # Start ngrok with Remote Desktop port (5900)
         ./ngrok/ngrok tcp 5900 > /tmp/ngrok.log 2>&1 &
         NGROK_PID=$!
         sleep 8
         
         # Get tunnel URL
-        TUNNEL_URL=$(curl -s http://127.0.0.1:4040/api/tunnels | jq -r '.tunnels[0].public_url' 2>/dev/null)
-        echo "=========================================="
-        echo "VNC Connection Details:"
-        echo "=========================================="
-        echo "Address: $TUNNEL_URL"
-        echo "Username: (not required)"
-        echo "Password: (not required)"
-        echo "=========================================="
-        
-        # Keep session alive for 6 hours
-        TIMEOUT=$((SECONDS + 21600))
-        while [ $SECONDS -lt $TIMEOUT ]; do
-          sleep 60
-          if ! kill -0 $NGROK_PID 2>/dev/null; then
-            echo "Ngrok process died, exiting"
-            break
-          fi
-        done
-        
-        kill $NGROK_PID 2>/dev/null || true
-        vncserver -kill :0 2>/dev/null || true
+        TUNNEL_URL=$(curl
