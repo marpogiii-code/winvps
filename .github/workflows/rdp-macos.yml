@@ -42,4 +42,16 @@ jobs:
         echo "Address: $TUNNEL_URL"
         echo "Username: runner"
         echo "Password: ${{ secrets.VNC_PASSWORD }}"
-        echo "
+        echo "=========================================="
+        
+        # Keep session alive for 6 hours
+        TIMEOUT=$((SECONDS + 21600))
+        while [ $SECONDS -lt $TIMEOUT ]; do
+          sleep 60
+          if ! kill -0 $NGROK_PID 2>/dev/null; then
+            echo "Ngrok process died, exiting"
+            break
+          fi
+        done
+        
+        kill $NGROK_PID 2>/dev/null || true
