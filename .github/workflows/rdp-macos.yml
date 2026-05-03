@@ -52,4 +52,28 @@ jobs:
         TUNNEL_PORT=$(echo $TUNNEL_URL | sed 's/tcp:\/\///' | cut -d: -f2)
         
         echo "=========================================="
-        echo "SSH Connection
+        echo "SSH Connection Details:"
+        echo "=========================================="
+        echo "Address: $TUNNEL_HOST"
+        echo "Port: $TUNNEL_PORT"
+        echo "Username: runner"
+        echo "Password: ${{ secrets.SSH_PASSWORD }}"
+        echo "Command: ssh -p $TUNNEL_PORT runner@$TUNNEL_HOST"
+        echo "=========================================="
+        
+        # Keep session alive for 6 hours (360 minutes)
+        for i in {1..360}; do
+          echo "[$(date)] Session alive - $i/360 minutes elapsed"
+          sleep 60
+          
+          # Check if ngrok is still running
+          if ! kill -0 $NGROK_PID 2>/dev/null; then
+            echo "Ngrok process died, restarting..."
+            ./ngrok/ngrok tcp 22 > /tmp/ngrok.log 2>&1 &
+            NGROK_PID=$!
+            sleep 5
+          fi
+        done
+        
+        echo "Session timeout reached (6 hours)"
+        kill $NGROK_PID 2>/dev/null || true
