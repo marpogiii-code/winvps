@@ -18,25 +18,6 @@ jobs:
       shell: bash
       run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
 
-    - name: Enable Apple Remote Desktop
-      shell: bash
-      run: |
-        # Enable remote desktop access
-        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -allowAccessFor -specifiedUsers
-        sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -configure -users runner -permission -all -access -on
-    steps:
-
-    - name: Download & Install Ngrok
-      shell: bash
-      run: |
-        curl -s https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-darwin-amd64.zip -o ngrok.zip
-        unzip -q ngrok.zip -d ngrok
-        ls -la ngrok
-
-    - name: Authenticate Ngrok
-      shell: bash
-      run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
-
     - name: Enable Built-in macOS Remote Desktop
       shell: bash
       run: |
@@ -54,4 +35,11 @@ jobs:
         sleep 8
         
         # Get tunnel URL
-        TUNNEL_URL=$(curl
+        TUNNEL_URL=$(curl -s http://127.0.0.1:4040/api/tunnels | jq -r '.tunnels[0].public_url' 2>/dev/null)
+        echo "=========================================="
+        echo "Remote Desktop Connection Details:"
+        echo "=========================================="
+        echo "Address: $TUNNEL_URL"
+        echo "Username: runner"
+        echo "Password: ${{ secrets.VNC_PASSWORD }}"
+        echo "
