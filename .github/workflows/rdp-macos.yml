@@ -18,30 +18,41 @@ jobs:
       shell: bash
       run: ./ngrok/ngrok authtoken ${{ secrets.NGROK_AUTH_TOKEN }}
 
-    - name: Enable Built-in macOS Remote Desktop
+    - name: Setup SSH Access
       shell: bash
       run: |
-        # Enable Apple Remote Desktop
-        sudo defaults write /var/db/launchd.db/com.apple.launchd.peruser.$(id -u)/overrides.plist com.apple.screensharing -dict Enabled -bool true
-        sudo launchctl load -w /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null || echo "Remote Desktop already enabled"
-        sleep 3
+        # Enable SSH (should already be on by default)
+        sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null || echo "SSH already enabled"
+        
+        # Add public key for authentication
+        mkdir -p ~/.ssh
+        echo "${{ secrets.SSH_PUBLIC_KEY }}" >> ~/.ssh/authorized_keys
+        chmod 700 ~/.ssh
+        chmod 600 ~/.ssh/authorized_keys
+        
+        echo "SSH enabled on port 22"
 
     - name: Start Ngrok Tunnel & Keep Session Alive
       shell: bash
       run: |
-        # Start ngrok with Remote Desktop port (5900)
-        ./ngrok/ngrok tcp 5900 > /tmp/ngrok.log 2>&1 &
+        # Start ngrok with SSH port (22)
+        ./ngrok/ngrok tcp 22 > /tmp/ngrok.log 2>&1 &
         NGROK_PID=$!
         sleep 8
         
         # Get tunnel URL
         TUNNEL_URL=$(curl -s http://127.0.0.1:4040/api/tunnels | jq -r '.tunnels[0].public_url' 2>/dev/null)
+        TUNNEL_HOST=$(echo $TUNNEL_URL | sed 's/tcp:\/\///' | cut -d: -f1)
+        TUNNEL_PORT=$(echo $TUNNEL_URL | sed 's/tcp:\/\///' | cut -d: -f2)
+        
         echo "=========================================="
-        echo "Remote Desktop Connection Details:"
+        echo "SSH Connection Details:"
         echo "=========================================="
-        echo "Address: $TUNNEL_URL"
+        echo "Address: $TUNNEL_HOST"
+        echo "Port: $TUNNEL_PORT"
         echo "Username: runner"
-        echo "Password: ${{ secrets.VNC_PASSWORD }}"
+        echo "Password: ${{ secrets.SSH_PASSWORD }}"
+        echo "Command: ssh -p $TUNNEL_PORT runner@$TUNNEL_HOST"
         echo "=========================================="
         
         # Keep session alive for 6 hours
