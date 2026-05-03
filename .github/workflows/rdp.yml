@@ -4,6 +4,7 @@ on: workflow_dispatch
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 360
     steps:
 
     - name: Download & Install Ngrok
@@ -27,17 +28,18 @@ jobs:
       shell: powershell
       run: net user runneradmin "${{ secrets.RDP_PASSWORD }}"
 
-    - name: Start Ngrok Tunnel
+    - name: Start Ngrok Tunnel & Keep Session Alive
       shell: powershell
       run: |
-        Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389" -NoNewWindow
-        Start-Sleep -Seconds 10
-        Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
-
-    - name: Keep Session Alive
-      shell: powershell
-      run: |
-        $timeout = Get-Date
-        while ((Get-Date) -lt $timeout.AddHours(6)) { 
-          Start-Sleep -Seconds 300 
+        $ngrokProcess = Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389" -PassThru
+        Start-Sleep -Seconds 5
+        $tunnelInfo = Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
+        $publicUrl = $tunnelInfo.tunnels[0].public_url
+        Write-Host "Ngrok tunnel URL: $publicUrl"
+        
+        $timeout = (Get-Date).AddHours(6)
+        while ((Get-Date) -lt $timeout -and !$ngrokProcess.HasExited) { 
+          Start-Sleep -Seconds 60 
         }
+        
+        $ngrokProcess.Kill()
