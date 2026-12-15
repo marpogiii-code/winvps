@@ -29,15 +29,15 @@ jobs:
     - name: Start Ngrok Tunnel & Keep Session Alive
       shell: powershell
       run: |
-        $ngrokProcess = Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389 --remote-addr 1.tcp.us-cal-1.ngrok.io:24964" -PassThru
+       # $ngrokProcess = Start-Process ".\ngrok\ngrok.exe" -ArgumentList "tcp 3389 --remote-addr 1.tcp.us-cal-1.ngrok.io:24964" -PassThru
         Start-Sleep -Seconds 5
-        $tunnelInfo = Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
+       # $tunnelInfo = Invoke-RestMethod http://127.0.0.1:4040/api/tunnels
         $publicUrl = $tunnelInfo.tunnels[0].public_url
         Write-Host "Ngrok tunnel URL: $publicUrl"
         
-        $timeout = (Get-Date).AddHours(6)
-        while ((Get-Date) -lt $timeout -and !$ngrokProcess.HasExited) { 
-          Start-Sleep -Seconds 60 
-        }
+       # $timeout = (Get-Date).AddHours(6)
+       # while ((Get-Date) -lt $timeout -and !$ngrokProcess.HasExited) { 
+       #   Start-Sleep -Seconds 60 
+       # }
         
-        $ngrokProcess.Kill()
+       # $ngrokProcess.Kill()
